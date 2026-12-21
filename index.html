@@ -250,7 +250,13 @@
             <h2 id="camTitulo">Cámara</h2>
             <div class="fila" style="flex-wrap:nowrap"><span class="pill"><span class="dot" id="camDot"></span><span id="camEstado">Conectando…</span></span></div>
             <div class="ajuste"><div class="t"><span>Audio que escucho</span></div><div class="vu"><i id="vuIn"></i></div></div>
-            <p class="mut" style="margin-top:16px">Mantén esta página abierta durante la transmisión. Puedes bloquear la pantalla en Android; en iPhone deja la pantalla encendida.</p>
+            <button class="sec w100" id="bNegra" style="margin-top:16px">🌙 Pantalla negra (ahorra batería)</button>
+            <div class="aviso" id="tipAndroid" style="display:none;margin:14px 0 0;font-size:13px">
+              <span>📱 <b>Android:</b> puedes apagar o bloquear la pantalla y seguirás escuchando. Si se corta, ve a <b>Ajustes &gt; Aplicaciones &gt; Chrome &gt; Batería</b> y elige <b>Sin restricciones</b>.</span>
+            </div>
+            <div class="aviso mal" id="tipIOS" style="display:none;margin:14px 0 0;font-size:13px">
+              <span>🍎 <b>iPhone:</b> Apple corta el audio de las páginas web al bloquear la pantalla. Deja el intercom abierto y usa <b>Pantalla negra</b>: la pantalla queda oscura pero el audio sigue.</span>
+            </div>
           </div>
         </div>
       </div>
@@ -267,6 +273,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="ovNegra" style="position:fixed;inset:0;background:#000;z-index:70;display:none;align-items:flex-end;justify-content:center;color:#333;font-size:13px;padding:30px;text-align:center;user-select:none;-webkit-user-select:none">Intercom activo · toca dos veces para volver</div>
 <audio id="salida" autoplay playsinline></audio>
 
 <script>
@@ -313,16 +320,46 @@ const Reloj = {
 
 /* Mantener activo: pantalla encendida, audio despierto, aviso al cerrar */
 const Activo = {
-  wl: null, on: false,
+  wl: null, on: false, el: null, alVolver: null,
+  esIOS: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+
+  /* Se llama con el toque de "Conectar": reproduce un audio inaudible en bucle.
+     Así Android trata la página como un reproductor (aviso en la barra de notificaciones)
+     y no la duerme cuando se apaga o bloquea la pantalla. */
+  mantener(){
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch(e){}
+    if (this.el) { this.el.play().catch(()=>{}); return; }
+    const sr = 8000, n = sr * 10, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const txt = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    txt(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, (i % 2) ? 2 : -2, true);
+    const el = new Audio(URL.createObjectURL(new Blob([buf], { type:'audio/wav' })));
+    el.loop = true; el.setAttribute('playsinline', '');
+    el.addEventListener('pause', () => { if (this.on) setTimeout(() => el.play().catch(()=>{}), 400); });
+    el.play().catch(()=>{});
+    this.el = el;
+  },
+
   async iniciar(titulo){
     this.on = true;
+    this.mantener();
     this.pedir();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.despertar(); });
     window.addEventListener('focus', () => this.despertar());
     window.addEventListener('beforeunload', e => { if (this.on) { e.preventDefault(); e.returnValue = ''; } });
     if ('mediaSession' in navigator) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'BacsPro Intercom', artist: titulo }); } catch(e){}
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'BacsPro Intercom', artist: titulo, album: 'Intercom activo' });
+        navigator.mediaSession.playbackState = 'playing';
+        const seguir = () => { this.despertar(); navigator.mediaSession.playbackState = 'playing'; };
+        ['play', 'pause', 'stop'].forEach(a => { try { navigator.mediaSession.setActionHandler(a, seguir); } catch(e){} });
+      } catch(e){}
     }
+    // Revisa cada 5 s que el audio no se haya detenido (llamadas, otras apps, Bluetooth)
+    setInterval(() => { if (this.on) this.despertar(true); }, 5000);
   },
   async pedir(){
     try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !this.wl) {
@@ -330,10 +367,12 @@ const Activo = {
       this.wl.addEventListener('release', () => { this.wl = null; });
     } } catch(e){}
   },
-  despertar(){
-    this.pedir();
+  despertar(suave){
+    if (!suave) this.pedir();
     if (Motor.ctx && Motor.ctx.state !== 'running') Motor.ctx.resume().catch(()=>{});
     const s = $('salida'); if (s.srcObject && s.paused) s.play().catch(()=>{});
+    if (this.el && this.el.paused) this.el.play().catch(()=>{});
+    if (!suave && this.alVolver) this.alVolver();
   }
 };
 
@@ -524,6 +563,8 @@ formEnvio('fPerfil', 'ePerfil', async () => {
 
 $('bArrancar').onclick = async () => {
   const b = $('bArrancar'); b.disabled = true; $('eArranque').textContent = '';
+  Activo.mantener();
+  const s = $('salida'); s.play().catch(()=>{});
   try {
     if (!navigator.mediaDevices || !window.RTCPeerConnection) throw new Error('Este navegador no permite audio en tiempo real. Usa Chrome, Edge o Safari actualizados.');
     if (App.modo === 'dir') await Director.iniciar(); else await Camara.iniciar();
@@ -565,6 +606,7 @@ const Director = {
     Motor.alCambiar = () => { this.proximo = 0; };
     vista('vPanel');
     Activo.iniciar('Director ' + d.perfil.usuario);
+    Activo.alVolver = () => { this.proximo = 0; };
     Reloj.fns.push(() => this.tick());
     Reloj.iniciar();
     this.animar();
@@ -813,6 +855,8 @@ const Camara = {
     vista('vPanel');
     s.play().catch(()=>{});
     Activo.iniciar(this.nombre);
+    Activo.alVolver = () => { if (!this.detenido && !this.conectado && this.dirOn) { this.tOferta = 0; } this.proximo = 0; };
+    $(Activo.esIOS ? 'tipIOS' : 'tipAndroid').style.display = '';
     Reloj.fns.push(() => this.tick());
     Reloj.iniciar();
     this.animar();
@@ -920,6 +964,16 @@ const Camara = {
   },
   reanudar(){ this.detenido = false; this.forzar = true; this.dirCid = null; this.proximo = 0; }
 };
+
+$('bNegra').onclick = () => { $('ovNegra').style.display = 'flex'; Activo.pedir(); };
+(function(){
+  let ultimo = 0;
+  $('ovNegra').addEventListener('pointerup', () => {
+    const t = Date.now();
+    if (t - ultimo < 400) $('ovNegra').style.display = 'none';
+    ultimo = t;
+  });
+})();
 
 $('bForzar').onclick = () => {
   $('ovConflicto').classList.remove('on');
