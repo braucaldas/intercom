@@ -99,6 +99,11 @@
 
   .overlay{position:fixed;inset:0;background:rgba(5,8,14,.88);z-index:50;display:none;align-items:center;justify-content:center;padding:20px}
   .overlay.on{display:flex}
+  #bMasterMini{background:transparent;border:0;color:var(--mut);opacity:.28;font-size:13px;padding:2px 4px;line-height:1}
+  #bMasterMini:hover{opacity:.8}
+  .tUsuarios input,.tUsuarios select{padding:7px 9px;font-size:14px;min-width:90px}
+  .cam .nom{cursor:text}
+  .cam .ed{background:transparent;border:0;padding:0 2px;color:var(--mut);font-size:12px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;border:1px solid var(--line);padding:12px 18px;border-radius:12px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.on{opacity:1}
 
@@ -117,35 +122,34 @@
 <body>
 <header>
   <div class="logo"><b>BacsPro</b><span>Intercom</span></div>
-  <div class="info" id="hInfo"></div>
+  <div class="info">
+    <span id="hLogoCaja" style="display:none;align-items:center;gap:4px">
+      <img id="hLogo" alt="Logo del canal" style="height:34px;max-width:150px;object-fit:contain;border-radius:4px">
+      <button class="sec mini" id="bQuitarLogo" title="Quitar logo" style="display:none;padding:2px 6px;font-size:11px">✕</button>
+    </span>
+    <span id="hInfo" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"></span>
+    <button id="bMasterMini" title="Editor Master" aria-label="Editor Master">⚙</button>
+  </div>
 </header>
 
 <main>
-  <!-- ============ 1. CLAVE DE ENTRADA ============ -->
-  <section class="vista" id="vAcceso">
+  <!-- ============ 1. INGRESO DE PERFIL (pantalla principal) ============ -->
+  <section class="vista" id="vPerfilLogin">
     <div class="card centro">
-      <h1>Bienvenido</h1>
-      <p class="mut">Ingresa la clave para entrar al intercom.</p>
-      <form id="fAcceso">
-        <label>Clave de acceso</label>
-        <input type="password" id="iAcceso" autocomplete="current-password" required>
+      <h1>Ingresar</h1>
+      <p class="mut">Escribe tu usuario y contraseña.</p>
+      <form id="fPerfil">
+        <label>Usuario</label>
+        <input id="iUsuario" autocomplete="username" autocapitalize="none" required>
+        <label>Contraseña</label>
+        <input type="password" id="iClave" autocomplete="current-password" required>
         <button class="pri w100" style="margin-top:16px">Entrar</button>
-        <div class="err" id="eAcceso"></div>
+        <div class="err" id="ePerfil"></div>
       </form>
     </div>
   </section>
 
-  <!-- ============ 2. ELEGIR SECCIÓN ============ -->
-  <section class="vista" id="vInicio">
-    <div style="max-width:760px;margin:6vh auto 0">
-      <div class="grid2">
-        <div class="card elige" id="irMaster"><div class="ico">🛠️</div><h2>Editor Master</h2><p class="mut">Crear y ver perfiles de usuario</p></div>
-        <div class="card elige" id="irPerfil"><div class="ico">🎧</div><h2>Perfiles</h2><p class="mut">Entrar como director al intercom</p></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 3. EDITOR MASTER ============ -->
+  <!-- ============ 2. EDITOR MASTER ============ -->
   <section class="vista" id="vMasterLogin">
     <div class="card centro">
       <h1>Editor Master</h1>
@@ -161,43 +165,29 @@
 
   <section class="vista" id="vMaster">
     <div class="card">
-      <h2>Crear perfil de usuario</h2>
+      <h2>Crear usuario</h2>
       <form id="fCrear" class="fila">
         <input id="iNuevoUsuario" placeholder="Nombre de usuario" required>
-        <input id="iNuevaClave" placeholder="Clave" required>
-        <button class="pri" style="flex:0 0 auto">Crear perfil</button>
+        <input id="iNuevaClave" placeholder="Contraseña" required>
+        <input id="iNuevoNum" type="number" min="1" max="99" value="20" title="Cantidad de cámaras" style="flex:0 0 110px">
+        <button class="pri" style="flex:0 0 auto">Crear usuario</button>
       </form>
+      <p class="mut" style="margin:8px 0 0">El número es la cantidad de cámaras de ese usuario (por defecto 20).</p>
       <div class="err" id="eCrear"></div>
     </div>
     <div class="card" style="margin-top:16px">
       <div class="fila" style="margin-bottom:8px">
-        <h2 style="margin:0">Perfiles creados</h2>
+        <h2 style="margin:0">Usuarios creados</h2>
         <div style="flex:0 0 auto;display:flex;gap:8px">
           <button class="sec mini" id="bRecargar">Actualizar</button>
           <a id="aHoja" target="_blank" rel="noopener"><button class="sec mini">Abrir Hoja de Google</button></a>
         </div>
       </div>
-      <p class="mut">Para cambiar una clave o desactivar un perfil, edítalo en la Hoja de Google (pestaña “Perfiles”). Los cambios se aplican solos.</p>
+      <p class="mut">Cambia la contraseña, las cámaras o el estado y pulsa <b>Guardar</b> en esa fila. La clave del Editor Master solo se cambia en la Hoja de Google (pestaña “Config”).</p>
       <div style="overflow-x:auto">
-        <table><thead><tr><th>ID</th><th>Usuario</th><th>Clave</th><th>Activo</th><th>Creado</th></tr></thead><tbody id="tPerfiles"></tbody></table>
+        <table class="tUsuarios"><thead><tr><th>ID</th><th>Usuario</th><th>Contraseña</th><th>Cámaras</th><th>Activo</th><th>Creado</th><th></th></tr></thead><tbody id="tPerfiles"></tbody></table>
       </div>
       <button class="sec volver" style="margin-top:16px">Salir del Editor Master</button>
-    </div>
-  </section>
-
-  <!-- ============ 4. LOGIN DE PERFIL ============ -->
-  <section class="vista" id="vPerfilLogin">
-    <div class="card centro">
-      <h1>Perfiles</h1>
-      <form id="fPerfil">
-        <label>Usuario</label>
-        <input id="iUsuario" autocomplete="username" required>
-        <label>Clave</label>
-        <input type="password" id="iClave" autocomplete="current-password" required>
-        <button class="pri w100" style="margin-top:16px">Entrar como director</button>
-        <button type="button" class="sec w100 volver" style="margin-top:10px">Volver</button>
-        <div class="err" id="ePerfil"></div>
-      </form>
     </div>
   </section>
 
@@ -485,12 +475,12 @@ function prepararControles(){
   $('bSiempre').onclick = () => { Motor.siempre = !Motor.siempre; Motor.actualizar(); };
   $('sMic').onchange = e => Motor.elegir(e.target.value);
 
-  const gk = 'bp_gan_' + (App.modo || '');
+  const gk = 'bp_gan_' + (App.clave || App.modo || '');
   const g = localStorage.getItem(gk); if (g) $('rGan').value = g;
   const setG = () => { const v = +$('rGan').value; $('tGan').textContent = v + '%' + (v>0 ? ' (' + (20*Math.log10(v/100)).toFixed(1) + ' dB)' : ''); Motor.ganancia(v); localStorage.setItem(gk, v); };
   $('rGan').oninput = setG; setG();
 
-  const vk = 'bp_vol_' + (App.modo || '');
+  const vk = 'bp_vol_' + (App.clave || App.modo || '');
   const vv = localStorage.getItem(vk); if (vv) $('rVol').value = vv;
   const setV = () => { const v = +$('rVol').value; $('tVol').textContent = v + '%'; App.volumen(v/100); localStorage.setItem(vk, v); };
   $('rVol').oninput = setV; setV();
@@ -501,7 +491,8 @@ function prepararControles(){
 /* =========================  APLICACIÓN  ========================= */
 const App = {
   modo: null,      // 'dir' | 'cam'
-  tAcceso: null, tMaster: null,
+  clave: '',       // perfil o cámara: cada uno guarda sus propios ajustes en este equipo
+  tMaster: null,
   volumen(){},
 };
 
@@ -515,18 +506,13 @@ function formEnvio(formId, errId, fn){
   });
 }
 
-formEnvio('fAcceso', 'eAcceso', async () => {
-  const r = await api('acceso', { clave: $('iAcceso').value });
-  App.tAcceso = r.tAcceso; $('iAcceso').value = ''; vista('vInicio');
-});
-$('irMaster').onclick = () => { vista('vMasterLogin'); $('iMaster').focus(); };
-$('irPerfil').onclick = () => { vista('vPerfilLogin'); $('iUsuario').focus(); };
-document.querySelectorAll('.volver').forEach(b => b.onclick = () => { App.tMaster = null; vista('vInicio'); $('hInfo').textContent=''; });
+$('bMasterMini').onclick = () => { vista('vMasterLogin'); $('iMaster').value = ''; $('eMaster').textContent = ''; $('iMaster').focus(); };
+document.querySelectorAll('.volver').forEach(b => b.onclick = () => { App.tMaster = null; vista('vPerfilLogin'); $('hInfo').textContent = ''; $('bMasterMini').style.display = ''; });
 
 formEnvio('fMaster', 'eMaster', async () => {
-  const r = await api('master', { tAcceso: App.tAcceso, clave: $('iMaster').value });
+  const r = await api('master', { clave: $('iMaster').value });
   App.tMaster = r.tMaster; $('iMaster').value = '';
-  vista('vMaster'); $('hInfo').textContent = 'Editor Master';
+  vista('vMaster'); $('hInfo').textContent = 'Editor Master'; $('bMasterMini').style.display = 'none';
   await cargarPerfiles();
 });
 
@@ -534,27 +520,69 @@ async function cargarPerfiles(){
   const r = await api('listarPerfiles', { tMaster: App.tMaster });
   $('aHoja').href = r.urlHoja;
   const tb = $('tPerfiles'); tb.innerHTML = '';
-  if (!r.perfiles.length) { tb.innerHTML = '<tr><td colspan="5" class="mut">Todavía no hay perfiles.</td></tr>'; return; }
+  if (!r.perfiles.length) { tb.innerHTML = '<tr><td colspan="7" class="mut">Todavía no hay usuarios.</td></tr>'; return; }
   r.perfiles.forEach(p => {
     const tr = document.createElement('tr');
-    [p.id, p.usuario, p.clave, p.activo ? 'SI' : 'NO', p.creado].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    const td = (el) => { const c = document.createElement('td'); if (typeof el === 'string') c.textContent = el; else c.appendChild(el); tr.appendChild(c); return c; };
+    td(p.id); td(p.usuario);
+    const iC = document.createElement('input'); iC.value = p.clave; td(iC);
+    const iN = document.createElement('input'); iN.type = 'number'; iN.min = 1; iN.max = 99; iN.value = p.numCam; iN.style.width = '80px'; iN.style.minWidth = '0'; td(iN);
+    const sA = document.createElement('select'); sA.innerHTML = '<option value="1">SI</option><option value="0">NO</option>'; sA.value = p.activo ? '1' : '0'; td(sA);
+    td(String(p.creado || '').slice(0, 10));
+    const bG = document.createElement('button'); bG.className = 'pri mini'; bG.textContent = 'Guardar';
+    bG.onclick = async () => {
+      bG.disabled = true;
+      try {
+        await api('editarPerfil', { tMaster: App.tMaster, id: p.id, clave: iC.value, numCam: iN.value, activo: sA.value === '1' });
+        toast('Usuario ' + p.usuario + ' guardado');
+      } catch(e) { toast(e.message.replace(/^SESION: /, '')); }
+      bG.disabled = false;
+    };
+    td(bG);
     tb.appendChild(tr);
   });
 }
 $('bRecargar').onclick = () => cargarPerfiles().then(() => toast('Lista actualizada')).catch(e => toast(e.message));
 
 formEnvio('fCrear', 'eCrear', async () => {
-  const r = await api('crearPerfil', { tMaster: App.tMaster, usuario: $('iNuevoUsuario').value, clave: $('iNuevaClave').value });
+  const r = await api('crearPerfil', { tMaster: App.tMaster, usuario: $('iNuevoUsuario').value, clave: $('iNuevaClave').value, numCam: $('iNuevoNum').value });
   $('iNuevoUsuario').value = ''; $('iNuevaClave').value = '';
-  toast('Perfil ' + r.id + ' creado');
+  toast('Usuario ' + r.id + ' creado');
   await cargarPerfiles();
 });
 
+/* ---------- Logotipo del canal ---------- */
+function mostrarLogo(logo, editable){
+  $('hLogoCaja').style.display = (logo || editable) ? 'inline-flex' : 'none';
+  $('hLogo').style.display = logo ? '' : 'none';
+  if (logo) $('hLogo').src = logo;
+  $('bQuitarLogo').style.display = (logo && editable) ? '' : 'none';
+}
+function reducirImagen(archivo){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 360 / img.width, 120 / img.height);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let q = 0.9, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 44000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+      d.length > 44000 ? rej(new Error('La imagen es muy grande')) : res(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer la imagen. Usa un archivo JPG.')); };
+    img.src = url;
+  });
+}
+
 formEnvio('fPerfil', 'ePerfil', async () => {
-  const r = await api('perfil', { tAcceso: App.tAcceso, usuario: $('iUsuario').value, clave: $('iClave').value });
+  const r = await api('perfil', { usuario: $('iUsuario').value, clave: $('iClave').value });
   $('iClave').value = '';
   Director.datos = r;
-  App.modo = 'dir';
+  App.modo = 'dir'; App.clave = 'dir_' + r.perfil.id;
+  $('bMasterMini').style.display = 'none';
+  mostrarLogo(r.logo, false);
   $('arrTitulo').textContent = 'Director: ' + r.perfil.usuario;
   $('arrTexto').textContent = 'Toca el botón para activar tu micrófono y escuchar a tus camarógrafos.';
   $('bArrancar').textContent = 'Abrir intercom';
@@ -591,15 +619,29 @@ const Director = {
     this.monitor.connect(this.monDest);
     const s = $('salida'); s.srcObject = this.monDest.stream; s.play().catch(()=>{});
     App.volumen = v => this.monitor.gain.setTargetAtTime(v, c.currentTime, 0.02);
-    for (let n = 1; n <= this.numCam; n++) this.cams[n] = { n, nombre:'Cámara ' + n, online:false, sid:null, pc:null, estado:'' };
+    this.etiquetas = d.nombres || {};
+    for (let n = 1; n <= this.numCam; n++) this.cams[n] = { n, nombre:'', online:false, sid:null, pc:null, estado:'' };
     this.construirGrid();
     $('zonaDir').style.display = ''; $('zonaCam').style.display = 'none';
     $('hInfo').innerHTML = '';
     const nom = document.createElement('span'); nom.className = 'pill'; nom.textContent = '🎬 ' + d.perfil.usuario;
+    const lg = document.createElement('button'); lg.className = 'sec mini'; lg.textContent = '🖼 Logo'; lg.title = 'Subir el logotipo de tu canal (JPG)';
+    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/jpeg,image/png'; fi.style.display = 'none';
+    lg.onclick = () => fi.click();
+    fi.onchange = async () => {
+      const f = fi.files[0]; fi.value = ''; if (!f) return;
+      try { const data = await reducirImagen(f); toast('Subiendo logo…'); const r = await api('subirLogo', { t:this.t, logo:data }); mostrarLogo(r.logo, true); toast('Logo guardado'); }
+      catch(e) { toast(e.message.replace(/^SESION: /, '')); }
+    };
+    $('bQuitarLogo').onclick = async () => {
+      if (!confirm('¿Quitar el logo del canal?')) return;
+      try { await api('subirLogo', { t:this.t, logo:'' }); mostrarLogo('', true); toast('Logo quitado'); } catch(e) { toast(e.message); }
+    };
+    mostrarLogo(d.logo, true);
     const cnt = document.createElement('span'); cnt.className = 'pill'; cnt.id = 'hCnt';
     const sal = document.createElement('button'); sal.className = 'sec mini'; sal.textContent = 'Salir';
     sal.onclick = () => { if (confirm('¿Salir del intercom?')) { Activo.on = false; location.reload(); } };
-    $('hInfo').append(nom, cnt, sal);
+    $('hInfo').append(nom, cnt, lg, fi, sal);
     $('bTodos').onclick = () => { this.ruta = { modo:'todos', sel:[] }; this.aplicarRuta(); };
     $('bPriv').onclick = () => { this.ruta.modo = 'privado'; this.aplicarRuta(); };
     prepararControles();
@@ -628,7 +670,7 @@ const Director = {
       for (let n = 1; n <= this.numCam; n++) {
         const cam = this.cams[n], p = r.pres[n];
         cam.online = !!(p && r.ahora - p.t < 15000);
-        cam.nombre = (p && p.nombre) || ('Cámara ' + n);
+        cam.nombre = (p && p.nombre) || this.etiqueta(n);
         const b = r.buzon[n];
         if (b && b.tipo === 'offer' && b.sid !== cam.sid && r.ahora - b.ts < 60000) this.responder(n, b);
         if (!cam.online && cam.pc && cam.estado !== 'connected') this.limpiar(n);
@@ -745,17 +787,35 @@ const Director = {
     cam.estado = '';
   },
 
+  etiqueta(n){ return this.etiquetas[n] || ('Cámara ' + n); },
+
+  async renombrar(n){
+    const v = prompt('Nombre para la cámara #' + n + ' (por ejemplo: Grúa, Steadicam, Portería norte). Déjalo vacío para "Cámara ' + n + '".', this.etiquetas[n] || '');
+    if (v === null) return;
+    const nuevo = { ...this.etiquetas };
+    if (v.trim()) nuevo[n] = v.trim().slice(0, 30); else delete nuevo[n];
+    try {
+      const r = await api('guardarNombres', { t:this.t, nombres:nuevo });
+      this.etiquetas = r.nombres;
+      if (!this.cams[n].online) this.cams[n].nombre = this.etiqueta(n);
+      this.pintar(); toast('Nombre guardado');
+    } catch(e) { toast(e.message.replace(/^SESION: /, '')); }
+  },
+
   enlace(n){ return location.origin + location.pathname + '?cam=' + this.datos.perfil.codigo + '-' + n; },
 
   construirGrid(){
     const g = $('gridCams'); g.innerHTML = '';
     for (let n = 1; n <= this.numCam; n++) {
       const el = document.createElement('div'); el.className = 'cam';
-      el.innerHTML = '<div class="top"><span class="dot"></span><span class="nom"></span><span class="num"></span></div>'
+      el.innerHTML = '<div class="top"><span class="dot"></span><span class="nom"></span><button class="ed" title="Cambiar nombre">✏️</button><span class="num"></span></div>'
         + '<div class="est"></div><div class="vu"><i></i></div>'
         + '<div class="acc"><button class="mini bp">🔒 Privado</button><button class="mini bc">📋 Copiar</button><button class="mini bw" title="Enviar por WhatsApp">💬</button></div>';
       el.querySelector('.num').textContent = '#' + n;
       el.querySelector('.bp').onclick = () => this.alternarPrivado(n);
+      el.querySelector('.ed').onclick = () => this.renombrar(n);
+      el.querySelector('.nom').ondblclick = () => this.renombrar(n);
+      this.cams[n].nombre = this.etiqueta(n);
       el.querySelector('.bc').onclick = () => copiar(this.enlace(n));
             el.querySelector('.bw').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent('BacsPro Intercom - Cámara ' + n + ': ' + this.enlace(n)), '_blank');
       this.cams[n].el = el;
@@ -811,14 +871,18 @@ const Camara = {
 
   async preparar(cam){
     this.cam = cam;
-    App.modo = 'cam';
+    App.modo = 'cam'; App.clave = 'cam_' + cam;
+    $('bMasterMini').style.display = 'none';
     vista('vArranque');
     $('arrTitulo').textContent = 'Cargando…'; $('bArrancar').disabled = true;
     try {
       const r = await api('camara', { cam });
       this.n = r.n; this.ice = r.ice;
-      this.nombre = localStorage.getItem('bp_nombre_' + cam) || ('Cámara ' + r.n);
-      $('arrTitulo').textContent = 'Cámara ' + r.n;
+      this.nombreDef = r.nombreDef || ('Cámara ' + r.n);
+      const propio = localStorage.getItem('bp_nombre_' + cam);
+      this.nombre = (propio && propio !== 'Cámara ' + r.n) ? propio : this.nombreDef;
+      mostrarLogo(r.logo, false);
+      $('arrTitulo').textContent = this.nombreDef + ' (#' + r.n + ')';
       $('arrTexto').textContent = 'Intercom del director ' + r.director + '. Toca Conectar para activar tu micrófono.';
       $('arrNombre').style.display = ''; $('iNombreCam').value = this.nombre;
       $('bArrancar').disabled = false;
@@ -829,8 +893,10 @@ const Camara = {
   },
 
   guardarNombre(v){
-    this.nombre = (v || '').trim() || ('Cámara ' + this.n);
-    localStorage.setItem('bp_nombre_' + this.cam, this.nombre);
+    v = (v || '').trim();
+    if (!v || v === this.nombreDef) { localStorage.removeItem('bp_nombre_' + this.cam); this.nombre = this.nombreDef; }
+    else { localStorage.setItem('bp_nombre_' + this.cam, v); this.nombre = v; }
+    if ($('iNombre').value !== this.nombre && document.activeElement !== $('iNombre')) $('iNombre').value = this.nombre;
     $('camTitulo').textContent = this.nombre;
     this.proximo = 0;
   },
@@ -883,6 +949,12 @@ const Camara = {
         await this.pc.setRemoteDescription({ type:'answer', sdp:b.sdp });
       }
       if (dirOn && !this.conectado && !this.conectando && Date.now() - this.tOferta > 15000) this.conectar();
+      const def = r.nombreDef || ('Cámara ' + this.n);
+      if (def !== this.nombreDef) {
+        const propio = this.nombre !== this.nombreDef;
+        this.nombreDef = def;
+        if (!propio) this.guardarNombre(def);
+      }
       this.pintarRuta(r.ruta);
       this.pintarEstado();
       this.proximo = Date.now() + (this.salida.length ? 300 : (this.conectado ? 3000 : 1500));
@@ -984,7 +1056,7 @@ $('bForzar').onclick = () => {
 (function(){
   const cam = new URLSearchParams(location.search).get('cam');
   if (cam) Camara.preparar(cam);
-  else { vista('vAcceso'); setTimeout(() => $('iAcceso').focus(), 50); }
+  else { vista('vPerfilLogin'); setTimeout(() => $('iUsuario').focus(), 50); }
 })();
 </script>
 </body>
