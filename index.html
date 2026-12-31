@@ -202,6 +202,24 @@
       <div style="overflow-x:auto">
         <table class="tUsuarios"><thead><tr><th>ID</th><th>Usuario</th><th>Contraseña</th><th>Cámaras</th><th>Activo</th><th>Creado</th><th></th></tr></thead><tbody id="tPerfiles"></tbody></table>
       </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Claves de equipos</h2>
+      <p class="mut">Cada clave activa el programa en un solo equipo. Las de 1 mes y 1 año empiezan a contar el día que se activan.</p>
+      <form id="fClave" class="fila">
+        <input id="iCliente" placeholder="Cliente o equipo (ej: Canal 5, PC cabina)" maxlength="60" required>
+        <select id="sDura" style="flex:0 1 150px"><option value="mes">1 mes</option><option value="año">1 año</option><option value="fecha">Hasta una fecha</option><option value="siempre">Para siempre</option></select>
+        <input id="iVence" type="date" style="display:none;flex:0 1 160px">
+        <button class="pri" style="flex:0 0 auto">Crear clave</button>
+      </form>
+      <div class="err" id="eClave"></div>
+      <div style="overflow-x:auto;margin-top:12px">
+        <table class="tUsuarios"><thead><tr><th>Clave</th><th>Cliente</th><th>Vence</th><th>Equipo</th><th>Estado</th><th></th></tr></thead><tbody id="tClaves"></tbody></table>
+      </div>
+      <h2 style="margin-top:20px">¿Dónde se pide la clave?</h2>
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="cPc" style="width:auto">Programa de Windows y Mac</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="cAndroid" style="width:auto">App de Android (una clave por celular)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="cSolo" style="width:auto">Los directores solo entran desde un programa con clave, no desde el navegador</label>
       <button class="sec volver" style="margin-top:16px">Salir del Editor Master</button>
     </div>
   </section>
@@ -314,15 +332,15 @@ async function api(fn, args){
   return j.data;
 }
 
-function copiar(texto){
-  const ok = () => toast('Enlace copiado');
+function copiar(texto, aviso){
+  const ok = () => toast(aviso || 'Enlace copiado');
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(texto).then(ok, () => copiarViejo(texto, ok));
   } else copiarViejo(texto, ok);
 }
 function copiarViejo(texto, ok){
   const t = document.createElement('textarea'); t.value = texto; t.style.position='fixed'; t.style.opacity='0';
-  document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch(e){ prompt('Copia este enlace:', texto); }
+  document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch(e){ prompt('Copia este texto:', texto); }
   t.remove();
 }
 
@@ -640,6 +658,7 @@ formEnvio('fMaster', 'eMaster', async () => {
   App.tMaster = r.tMaster; $('iMaster').value = '';
   vista('vMaster'); $('hInfo').textContent = 'Editor Master'; $('bMasterMini').style.display = 'none';
   await cargarPerfiles();
+  await cargarClaves();
 });
 
 async function cargarPerfiles(){
@@ -677,6 +696,48 @@ formEnvio('fCrear', 'eCrear', async () => {
   await cargarPerfiles();
 });
 
+/* ---------- Claves de equipos (apps de Windows, Mac y Android) ---------- */
+const errMaster = e => toast(e.message === 'Función desconocida' ? 'Falta poner la versión nueva de Code.gs en Google Apps Script' : e.message.replace(/^SESION: /, ''));
+const fechaCorta = f => f.split('-').reverse().join('/');
+async function cargarClaves(){
+  let r;
+  try { r = await api('listarClaves', { tMaster: App.tMaster }); } catch(e) { errMaster(e); return; }
+  $('cPc').checked = r.ajustes.pc; $('cAndroid').checked = r.ajustes.android; $('cSolo').checked = r.ajustes.solo;
+  const tb = $('tClaves'); tb.innerHTML = '';
+  if (!r.claves.length) { tb.innerHTML = '<tr><td colspan="6" class="mut">Todavía no hay claves.</td></tr>'; return; }
+  r.claves.forEach(c => {
+    const tr = document.createElement('tr');
+    const td = x => { const d = document.createElement('td'); if (typeof x === 'string') d.textContent = x; else d.append(...x); tr.appendChild(d); return d; };
+    const boton = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec mini'; b.textContent = t; b.onclick = f; return b; };
+    const editar = async (datos, ok) => { try { await api('editarClave', { tMaster: App.tMaster, serie: c.serie, ...datos }); toast(ok); await cargarClaves(); } catch(e) { errMaster(e); } };
+    td([c.serie]).style.whiteSpace = 'nowrap'; td(c.cliente);
+    td(c.vence === 'SIEMPRE' ? 'Nunca' : c.vence ? fechaCorta(c.vence) : (c.duracion === 'mes' ? '1 mes' : '1 año') + ' desde que se active');
+    td(c.equipo ? (c.nombre || 'Sin nombre') + ' (' + c.sistema + ', código ' + c.equipo.slice(0, 8).toUpperCase() + ')' : '—');
+    td(c.problema === 'apagada' ? '⛔ Apagada' : c.problema === 'vencida' ? '⌛ Vencida' : c.equipo ? '✅ En uso' : '🆕 Sin usar');
+    const s = document.createElement('select'); s.style.cssText = 'width:auto;padding:7px;font-size:13px';
+    s.innerHTML = '<option value="">Renovar…</option><option value="mes">1 mes más</option><option value="año">1 año más</option><option value="fecha">Hasta una fecha</option><option value="siempre">Para siempre</option>';
+    const f = document.createElement('input'); f.type = 'date'; f.style.cssText = 'display:none;width:auto;padding:6px;font-size:13px';
+    const g = boton('Guardar', () => editar({ accion:'renovar', duracion:s.value, fecha:f.value }, 'Vencimiento cambiado')); g.style.display = 'none';
+    s.onchange = () => { f.style.display = s.value === 'fecha' ? '' : 'none'; g.style.display = s.value ? '' : 'none'; };
+    const acc = document.createElement('div'); acc.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;min-width:260px';
+    acc.append(boton('📋 Copiar', () => copiar(c.serie, 'Clave copiada')), s, f, g, boton(c.activa ? 'Apagar' : 'Encender', () => editar({ accion:'activa', valor:!c.activa }, c.activa ? 'Clave apagada' : 'Clave encendida')));
+    if (c.equipo) acc.append(boton('Cambiar de equipo', () => { if (confirm('¿Liberar esta clave? El equipo actual dejará de funcionar y podrás usarla en otro.')) editar({ accion:'liberar' }, 'Clave libre para otro equipo'); }));
+    td([acc]); tb.appendChild(tr);
+  });
+}
+$('sDura').onchange = () => { const x = $('sDura').value === 'fecha'; $('iVence').style.display = x ? '' : 'none'; $('iVence').required = x; };
+formEnvio('fClave', 'eClave', async () => {
+  const r = await api('crearClave', { tMaster: App.tMaster, cliente: $('iCliente').value, duracion: $('sDura').value, fecha: $('iVence').value });
+  $('iCliente').value = '';
+  copiar(r.serie, 'Clave creada y copiada');
+  await cargarClaves();
+});
+['cPc', 'cAndroid', 'cSolo'].forEach(id => $(id).onchange = async () => {
+  if (id === 'cSolo' && $(id).checked && !confirm('Desde ahora ningún director podrá entrar por el navegador, solo desde un programa activado con clave. ¿Continuar?')) { $(id).checked = false; return; }
+  try { await api('ajustesClaves', { tMaster: App.tMaster, pc: $('cPc').checked, android: $('cAndroid').checked, solo: $('cSolo').checked }); toast('Guardado'); }
+  catch(e) { errMaster(e); cargarClaves(); }
+});
+
 /* ---------- Logotipo del canal ---------- */
 function mostrarLogo(logo, editable){
   $('hLogoCaja').style.display = (logo || editable) ? 'inline-flex' : 'none';
@@ -703,7 +764,7 @@ function reducirImagen(archivo){
 }
 
 formEnvio('fPerfil', 'ePerfil', async () => {
-  const r = await api('perfil', { usuario: $('iUsuario').value, clave: $('iClave').value });
+  const r = await api('perfil', { usuario: $('iUsuario').value, clave: $('iClave').value, lic: window.Licencia ? Licencia.datos() : null });
   $('iClave').value = '';
   Director.datos = r;
   App.modo = 'dir'; App.clave = 'dir_' + r.perfil.id;
@@ -1261,7 +1322,7 @@ function crearDetector(emitir){
 if (typeof module !== 'undefined' && module.exports) { module.exports = { crearDetector }; return; }
 if (raiz.Atajos) return;
 
-const win = raiz.BacsApp || null;          // app de Windows
+const win = raiz.BacsApp || null;          // app de Windows o Mac
 const android = raiz.BacsAndroid || null;  // app de Android
 if (win && win.prompt) raiz.prompt = (t, v) => win.prompt(String(t || ''), String(v || ''));
 
@@ -1310,7 +1371,9 @@ function accion(a, baja){
 }
 
 /* ---------- Combinaciones guardadas en este equipo ---------- */
-const DEF = { ptt:'ControlRight', siempre:'Pause', todos:'Ctrl+Shift+KeyT' };
+// Los teclados de Mac no traen Ctrl derecho ni Pausa
+const mac = /^Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+const DEF = { ptt: mac ? 'AltRight' : 'ControlRight', siempre: mac ? 'Ctrl+Shift+KeyH' : 'Pause', todos:'Ctrl+Shift+KeyT' };
 for (let n = 1; n <= 10; n++) DEF['cam' + n] = 'Ctrl+Shift+Digit' + (n % 10);
 let propios = {};
 try { propios = JSON.parse(localStorage.getItem('bp_atajos') || '{}') || {}; } catch(e){}
@@ -1331,6 +1394,7 @@ function aplicarCombos(){
 }
 const NOMBRES = { ControlRight:'Ctrl derecho', ControlLeft:'Ctrl izquierdo', ShiftRight:'Shift derecho', ShiftLeft:'Shift izquierdo', AltRight:'Alt derecho', AltLeft:'Alt izquierdo',
   Space:'Espacio', Pause:'Pausa', ScrollLock:'Bloq Despl', CapsLock:'Bloq Mayús', Insert:'Insert', Backquote:'Tecla º', Enter:'Enter', PageUp:'Re Pág', PageDown:'Av Pág', Home:'Inicio', End:'Fin', Delete:'Supr' };
+if (mac) Object.assign(NOMBRES, { AltRight:'Option derecho', AltLeft:'Option izquierdo', Alt:'Option', MetaRight:'Cmd derecho', MetaLeft:'Cmd izquierdo', Meta:'Cmd' });
 const legible = c => c ? c.split('+').map(p => NOMBRES[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ')).join(' + ') : 'sin tecla';
 
 /* ---------- Teclado del navegador (en la app de Windows las teclas llegan del sistema) ---------- */
@@ -1379,7 +1443,7 @@ function guardar(a, c){
 function pintar(){
   $('atNota').textContent = win ? 'Funcionan aunque la ventana esté minimizada o uses otro programa. Elige teclas que tu switcher no use.'
     : android ? 'Estas teclas son para un teclado conectado al celular.'
-    : 'En el navegador solo funcionan con esta página al frente. Para usarlos desde otro programa, instala la app de Windows.';
+    : 'En el navegador solo funcionan con esta página al frente. Para usarlos desde otro programa, instala la app para Windows o Mac.';
   const b = $('atBoton'); b.innerHTML = '';
   if (android) {
     const t = document.createElement('div'); t.className = 'ajuste'; t.innerHTML = '<div class="t"><span>Botón del celular para hablar (mantener)</span></div>';
@@ -1410,6 +1474,102 @@ if (enPanel()) aplicarCombos();
 
 raiz.Atajos = { accion, legible };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* =========================  CLAVE POR EQUIPO (solo en las apps)  ========================= */
+/* BACS Intercom: clave por equipo para las apps de Windows, Mac y Android.
+   Va dentro de index.html y también lo cargan las apps. En el navegador no pide nada. */
+(function(){
+'use strict';
+if (window.Licencia) return;
+const win = window.BacsApp, android = window.BacsAndroid;
+if (!win && !android) { window.Licencia = { datos: () => null }; return; }
+
+const DIA = 86400000, GRACIA = 7 * DIA;   // días que funciona si no se puede consultar al servidor
+let eq = null;
+try { eq = win ? win.equipo : JSON.parse(android.equipo()); } catch(e){}      // las apps 1.0 no lo traen
+let g = {};
+try { g = JSON.parse(localStorage.getItem('bp_licencia') || '{}') || {}; } catch(e){}
+const guardar = () => localStorage.setItem('bp_licencia', JSON.stringify(g));
+const fecha = v => v === 'SIEMPRE' ? 'para siempre' : 'vence el ' + v.split('-').reverse().join('/');
+const faltan = v => Math.ceil((new Date(v + 'T23:59:59') - Date.now()) / DIA) - 1;
+
+const caja = document.createElement('div');
+caja.id = 'ovLicencia';
+caja.style.cssText = 'position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+caja.innerHTML = '<div class="card centro" style="margin:auto;width:100%"><h1 id="licTitulo">Comprobando la clave…</h1><p class="mut" id="licTexto"></p>'
+  + '<form id="fLic" style="display:none"><label>Clave de este equipo</label><input id="iLic" placeholder="BACS-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-size:18px;letter-spacing:1px" required>'
+  + '<button class="pri w100" style="margin-top:16px">Activar</button><div class="err" id="eLic"></div></form>'
+  + '<button type="button" class="sec w100" id="bLicOtra" style="display:none;margin-top:12px">Reintentar</button>'
+  + '<p class="mut" style="font-size:12px;margin:16px 0 0" id="licEquipo"></p></div>';
+document.body.appendChild(caja);
+if (eq) $('licEquipo').textContent = 'Equipo: ' + eq.nombre + ' · código ' + eq.id.slice(0, 8).toUpperCase();
+const pie = document.createElement('p');
+pie.className = 'mut'; pie.style.cssText = 'text-align:center;font-size:12px'; pie.id = 'licPie';
+$('vPerfilLogin').appendChild(pie);
+
+function cerrar(titulo, texto, pedir){
+  caja.style.display = 'flex';
+  $('licTitulo').textContent = titulo; $('licTexto').textContent = texto;
+  $('fLic').style.display = pedir ? '' : 'none'; $('bLicOtra').style.display = pedir ? 'none' : '';
+  if (pedir) { $('iLic').value = g.serie || ''; setTimeout(() => $('iLic').focus(), 50); }
+}
+function abrir(r){
+  caja.style.display = 'none';
+  if (!r.vence) { pie.textContent = ''; return; }
+  pie.textContent = 'Clave ' + g.serie + ' · ' + fecha(r.vence);
+  if (r.vence !== 'SIEMPRE') { const d = faltan(r.vence); if (d <= 7) toast(d <= 0 ? 'La clave de este equipo vence hoy' : 'La clave de este equipo vence en ' + d + (d === 1 ? ' día' : ' días')); }
+}
+const enUso = () => $('vPanel').classList.contains('on') && !!Motor.ctx;
+
+let negada = 0;
+/* Si la clave deja de valer con el intercom conectado, avisa y no corta el audio:
+   se pide al volver a abrirlo, o a las 12 horas si nadie lo cierra. */
+function negar(titulo, texto, pedir){
+  if (enUso()) {
+    if (!negada) { negada = Date.now(); toast(titulo + '. Se pedirá cuando cierres el intercom.'); }
+    if (Date.now() - negada < DIA / 2) return;
+    Activo.on = false; location.reload(); return;
+  }
+  cerrar(titulo, texto, pedir);
+}
+
+async function comprobar(serie){
+  let r;
+  try {
+    r = await api('licencia', { serie: serie || g.serie || '', activar: !!serie, equipo: eq ? eq.id : '', nombre: eq ? eq.nombre : '', sistema: eq ? eq.sistema : (android ? 'android' : 'pc') });
+  } catch(e) {
+    if (e.message === 'Función desconocida') { negar('Falta actualizar el servidor', 'Hay que poner la versión nueva de Code.gs en Google Apps Script para usar las claves de equipo.', false); return; }
+    if (serie) throw new Error('No hay conexión con el servidor. Inténtalo de nuevo.');
+    const vale = g.ok && Date.now() - g.ok < GRACIA && Date.now() > g.ok - DIA && (!g.vence || g.vence === 'SIEMPRE' || faltan(g.vence) >= 0);
+    if (vale) { if (!enUso()) abrir({ vence: g.vence }); }
+    else negar('Sin conexión con el servidor', 'No se pudo comprobar la clave de este equipo. Revisa tu internet.', false);
+    return;
+  }
+  if (r.estado === 'ok' || r.estado === 'libre') {
+    if (serie) g.serie = r.serie;
+    g.ok = Date.now(); g.vence = r.vence || ''; guardar(); negada = 0;
+    if (caja.style.display !== 'none') abrir(r);
+    return;
+  }
+  delete g.ok; guardar();
+  if (!eq) { negar('Instala la versión nueva', 'Este programa ahora necesita una clave y esta versión es anterior. Instala la versión nueva de BACS Intercom.', false); return; }
+  if (serie) throw new Error(r.mensaje);
+  if (r.estado === 'falta') negar('Activa BACS Intercom', 'Escribe la clave que te dio tu proveedor. Sirve para un solo equipo.', true);
+  else negar(r.mensaje, 'Pide una clave nueva o la renovación a tu proveedor.', true);
+  if (g.serie && r.estado !== 'falta') $('eLic').textContent = '';
+}
+
+$('fLic').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('fLic').querySelector('button'); b.disabled = true; $('eLic').textContent = '';
+  try { await comprobar($('iLic').value.trim().toUpperCase()); if (caja.style.display === 'none') toast('Equipo activado'); } catch(err){ $('eLic').textContent = err.message; }
+  b.disabled = false;
+});
+$('bLicOtra').onclick = () => { $('licTitulo').textContent = 'Comprobando la clave…'; comprobar(); };
+window.Licencia = { datos: () => eq && g.serie ? { serie: g.serie, equipo: eq.id } : null, comprobar: () => comprobar() };
+comprobar();
+setInterval(() => comprobar(), 3600000);
+})();
 
 /* Android: pasa este enlace de cámara a la app instalada. Si no está, se queda en esta página. */
 if (/Android/.test(navigator.userAgent) && !window.BacsAndroid && /[?]cam=/.test(location.search)) {
